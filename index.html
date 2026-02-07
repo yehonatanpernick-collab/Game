@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HYPER DRIVER: ULTIMATE EDITION</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+
+        :root {
+            --neon-blue: #00f3ff;
+            --neon-pink: #bc13fe;
+            --neon-green: #0aff00;
+            --hud-bg: rgba(10, 15, 20, 0.9);
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050505;
+            font-family: 'Orbitron', sans-serif;
+            touch-action: none; /* Critical for mobile gaming */
+            user-select: none;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        /* --- UI LAYER --- */
+        #ui-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        /* Top HUD */
+        .hud-top {
+            display: flex;
+            justify-content: space-between;
+            padding: 20px;
+        }
+
+        .minimap-container {
+            width: 120px;
+            height: 120px;
+            border: 2px solid var(--neon-blue);
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: 50%;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 15px var(--neon-blue);
+        }
+        
+        #minimap-canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        .stats-container {
+            text-align: left;
+            color: #fff;
+            background: linear-gradient(90deg, transparent, var(--hud-bg));
+            padding: 10px 30px;
+            border-right: 4px solid var(--neon-pink);
+            transform: skew(-15deg);
+        }
+
+        #speed-display {
+            font-size: 3rem;
+            font-weight: 900;
+            color: var(--neon-blue);
+            text-shadow: 0 0 10px var(--neon-blue);
+        }
+
+        #unit { font-size: 1rem; color: #888; }
+        
+        .bars {
+            margin-top: 5px;
+            width: 150px;
+        }
+        
+        .bar-wrap {
+            background: #333;
+            height: 6px;
+            margin-bottom: 4px;
+            width: 100%;
+            transform: skew(15deg);
+        }
+        
+        #nos-fill {
+            height: 100%;
+            width: 100%;
+            background: var(--neon-green);
+            box-shadow: 0 0 5px var(--neon-green);
+            transition: width 0.1s linear;
+        }
+
+        /* --- CONTROLS --- */
+        #mobile-controls {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            height: 180px;
+            pointer-events: auto;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 40px;
+            box-sizing: border-box;
+            z-index: 100;
+        }
+
+        .control-cluster {
+            display: flex;
+            align-items: flex-end;
+            gap: 15px;
+        }
+
+        .btn {
+            width: 80px;
+            height: 80px;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(8px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: rgba(255,255,255,0.7);
+            font-size: 24px;
+            transition: all 0.1s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        .btn:active, .btn.pressed {
+            background: rgba(0, 243, 255, 0.2);
+            border-color: var(--neon-blue);
+            transform: scale(0.95);
+            box-shadow: 0 0 15px var(--neon-blue);
+            color: #fff;
+        }
+
+        .pedal {
+            height: 120px;
+            width: 70px;
+            border-radius: 10px;
+            flex-direction: column;
+        }
+
+        .gas { border-bottom: 4px solid var(--neon-green); }
+        .brake { border-bottom: 4px solid #ff0055; height: 90px; }
+        .nos { 
+            border-radius: 50%; 
+            width: 60px; height: 60px; 
+            border: 2px solid var(--neon-pink);
+            margin-bottom: 60px;
+            background: rgba(188, 19, 254, 0.1);
+        }
+        .nos:active { background: var(--neon-pink); }
+
+        /* Loader */
+        #boot-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000;
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            z-index: 9999;
+            transition: opacity 1s ease-out;
+        }
+        .loader-ring {
+            width: 50px; height: 50px;
+            border: 5px solid #333;
+            border-top: 5px solid var(--neon-blue);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .hidden { opacity: 0; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <div id="boot-screen">
+        <div class="loader-ring"></div>
+        <h2 style="color:white; margin-top:20px; letter-spacing: 2px;">SYSTEM BOOT</h2>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui-layer">
+        <div class="hud-top">
+            <div class="minimap-container">
+                <canvas id="minimap-canvas"></canvas>
+            </div>
+            <div class="stats-container">
+                <div><span id="speed-display">0</span> <span id="unit">KMH</span></div>
+                <div class="bars">
+                    <div style="color: #aaa; font-size: 10px; margin-bottom:2px;">NITROUS</div>
+                    <div class="bar-wrap"><div id="nos-fill"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="mobile-controls">
+            <div class="control-cluster">
+                <div class="btn" id="btn-left">◀</div>
+                <div class="btn" id="btn-right">▶</div>
+            </div>
+            
+            <div class="control-cluster">
+                <div class="btn nos" id="btn-nos">N2O</div>
+                <div class="btn pedal brake" id="btn-brake">▮</div>
+                <div class="btn pedal gas" id="btn-gas">▲</div>
+            </div>
+        </div>
+    </div>
+
+<script>
+/**
+ * --------------------------------------------------------------------------
+ * HYPER DRIVER ENGINE - CORE KERNEL
+ * --------------------------------------------------------------------------
+ * Concepts: Vector Math, Particle Systems, Surface friction, Camera Matrix
+ */
+
+const CONSTANTS = {
+    MAX_SPEED: 28,
+    ACCEL: 0.3,
+    FRICTION: 0.96,
+    TURN_SPEED: 0.06,
+    DRIFT_THRESHOLD: 0.96, // Factor to trigger drift
+    PARTICLE_LIMIT: 200
+};
+
+// --- MATH UTILS ---
+const Vec2 = {
+    add: (v1, v2) => ({ x: v1.x + v2.x, y: v1.y + v2.y }),
+    sub: (v1, v2) => ({ x: v1.x - v2.x, y: v1.y - v2.y }),
+    rotate: (v, angle) => ({
+        x: v.x * Math.cos(angle) - v.y * Math.sin(angle),
+        y: v.x * Math.sin(angle) + v.y * Math.cos(angle)
+    }),
+    len: (v) => Math.sqrt(v.x * v.x + v.y * v.y)
+};
+
+const lerp = (start, end, t) => start * (1 - t) + end * t;
+const randomRange = (min, max) => Math.random() * (max - min) + min;
+
+// --- INPUT SYSTEM (MULTI-TOUCH) ---
+class InputManager {
+    constructor() {
+        this.keys = { up: false, down: false, left: false, right: false, nos: false };
+        this.touchPoints = new Map();
+        this.init();
+    }
+
+    init() {
+        // Keyboard
+        document.addEventListener('keydown', e => this.handleKey(e.code, true));
+        document.addEventListener('keyup', e => this.handleKey(e.code, false));
+
+        // Touch
+        const bindBtn = (id, key) => {
+            const el = document.getElementById(id);
+            el.addEventListener('touchstart', (e) => { e.preventDefault(); this.keys[key] = true; el.classList.add('pressed'); });
+            el.addEventListener('touchend', (e) => { e.preventDefault(); this.keys[key] = false; el.classList.remove('pressed'); });
+        };
+
+        bindBtn('btn-gas', 'up');
+        bindBtn('btn-brake', 'down');
+        bindBtn('btn-left', 'left');
+        bindBtn('btn-right', 'right');
+        bindBtn('btn-nos', 'nos');
+    }
+
+    handleKey(code, state) {
+        if (code === 'ArrowUp' || code === 'KeyW') this.keys.up = state;
+        if (code === 'ArrowDown' || code === 'KeyS') this.keys.down = state;
+        if (code === 'ArrowLeft' || code === 'KeyA') this.keys.left = state;
+        if (code === 'ArrowRight' || code === 'KeyD') this.keys.right = state;
+        if (code === 'ShiftLeft' || code === 'Space') this.keys.nos = state;
+    }
+}
+
+// --- VISUAL FX ---
+class Skidmark {
+    constructor(x, y, angle, opacity) {
+        this.x = x; this.y = y; this.angle = angle; this.life = opacity;
+    }
+}
+
+class Particle {
+    constructor(x, y, type) {
+        this.x = x; this.y = y;
+        this.type = type; // 'smoke', 'fire', 'spark'
+        const angle = randomRange(0, Math.PI * 2);
+        const speed = randomRange(0.5, 3);
+        this.vx = Math.cos(angle) * speed;
+        this.vy = Math.sin(angle) * speed;
+        this.life = 1.0;
+        this.decay = randomRange(0.02, 0.05);
+    }
+    update() {
+        this.x += this.vx; this.y += this.vy;
+        this.life -= this.decay;
+        this.vx *= 0.9; this.vy *= 0.9;
+    }
+}
+
+// --- CORE PHYSICS ENTITY ---
+class Car {
+    constructor() {
+        this.pos = { x: 0, y: 0 };
+        this.velocity = { x: 0, y: 0 }; // Movement vector
+        this.angle = 0; // Facing direction
+        this.speed = 0; // Scalar speed
+        this.nosLevel = 100;
+        
+        this.trail = []; // Skidmarks
+    }
+
+    update(input, particles) {
+        let accel = input.up ? CONSTANTS.ACCEL : 0;
+        if (input.down) accel = -CONSTANTS.ACCEL;
+
+        // NOS Logic
+        let maxSpeed = CONSTANTS.MAX_SPEED;
+        if (input.nos && this.nosLevel > 0 && input.up) {
+            accel *= 2.5;
+            maxSpeed *= 1.5;
+            this.nosLevel -= 0.5;
+            // Add fire particles
+            const rearX = this.pos.x - Math.cos(this.angle) * 30;
+            const rearY = this.pos.y - Math.sin(this.angle) * 30;
+            for(let i=0; i<3; i++) particles.push(new Particle(rearX, rearY, 'fire'));
+        } else if (this.nosLevel < 100) {
+            this.nosLevel += 0.1; // Regen
+        }
+
+        // Apply Force to Scalar Speed
+        this.speed += accel;
+        this.speed *= CONSTANTS.FRICTION; // Air resistance / Drag
+        
+        // Clamp Speed
+        if (this.speed > maxSpeed) this.speed = maxSpeed;
+        if (this.speed < -maxSpeed/2) this.speed = -maxSpeed/2;
+
+        // Steering Logic
+        if (Math.abs(this.speed) > 0.5) {
+            const dir = this.speed > 0 ? 1 : -1;
+            if (input.left) this.angle -= CONSTANTS.TURN_SPEED * dir;
+            if (input.right) this.angle += CONSTANTS.TURN_SPEED * dir;
+        }
+
+        // --- DRIFT PHYSICS CALCULATION ---
+        // Calculate the vector where the car IS pointing
+        const headingVec = { x: Math.cos(this.angle), y: Math.sin(this.angle) };
+        
+        // Convert current scalar speed to a velocity vector in the direction of heading
+        // But blend it with the OLD velocity to simulate inertia (Drifting)
+        
+        // "Grip" factor: Low speed = High Grip. High Speed + Turning = Low Grip.
+        const grip = Math.abs(this.speed) > 10 && (input.left || input.right) ? 0.92 : 0.98;
+
+        this.velocity.x = this.velocity.x * grip + (headingVec.x * this.speed) * (1 - grip);
+        this.velocity.y = this.velocity.y * grip + (headingVec.y * this.speed) * (1 - grip);
+
+        // Apply Position
+        this.pos.x += this.velocity.x;
+        this.pos.y += this.velocity.y;
+
+        // Check for Drifting (Angle vs Velocity difference)
+        const velAngle = Math.atan2(this.velocity.y, this.velocity.x);
+        const driftDiff = Math.abs(this.angle - velAngle); // Simplified
+        
+        // Add Skidmarks/Smoke if drifting
+        if ((Math.abs(this.speed) > 10 && Math.abs(input.left || input.right)) || Math.abs(input.down && this.speed > 5)) {
+            if (Math.random() > 0.5) {
+                 this.trail.push(new Skidmark(this.pos.x, this.pos.y, this.angle, 0.4));
+                 // Tire smoke
+                 const wheelOffX = Math.sin(this.angle) * 15;
+                 const wheelOffY = Math.cos(this.angle) * 15;
+                 particles.push(new Particle(this.pos.x + wheelOffX, this.pos.y + wheelOffY, 'smoke'));
+                 particles.push(new Particle(this.pos.x - wheelOffX, this.pos.y - wheelOffY, 'smoke'));
+            }
+        }
+        
+        // Clean trails
+        if (this.trail.length > 200) this.trail.shift();
+    }
+}
+
+// --- GAME ENGINE ---
+class Engine {
+    constructor() {
+        this.canvas = document.getElementById('gameCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.miniCanvas = document.getElementById('minimap-canvas');
+        this.miniCtx = this.miniCanvas.getContext('2d');
+        
+        this.input = new InputManager();
+        this.car = new Car();
+        this.particles = [];
+        
+        this.camera = { x: 0, y: 0, zoom: 1 };
+        
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+        
+        // Start Loop
+        setTimeout(() => {
+            document.getElementById('boot-screen').classList.add('hidden');
+            this.loop();
+        }, 1000);
+    }
+
+    resize() {
+        this.canvas.width = window.innerWidth;
+        this.canvas.height = window.innerHeight;
+        this.miniCanvas.width = 120;
+        this.miniCanvas.height = 120;
+    }
+
+    update() {
+        this.car.update(this.input.keys, this.particles);
+
+        // Camera Follow (Lerp)
+        const targetX = this.car.pos.x - this.canvas.width / 2;
+        const targetY = this.car.pos.y - this.canvas.height / 2;
+        
+        // Dynamic Zoom based on speed
+        const speedRatio = Math.abs(this.car.speed) / CONSTANTS.MAX_SPEED;
+        const targetZoom = 1 - (speedRatio * 0.1); // Slight zoom out at speed
+        
+        this.camera.x = lerp(this.camera.x, targetX, 0.1);
+        this.camera.y = lerp(this.camera.y, targetY, 0.1);
+        this.camera.zoom = lerp(this.camera.zoom, targetZoom, 0.05);
+
+        // Particles
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+            this.particles[i].update();
+            if (this.particles[i].life <= 0) this.particles.splice(i, 1);
+        }
+
+        // HUD Updates
+        document.getElementById('speed-display').innerText = Math.floor(Math.abs(this.car.speed) * 10);
+        document.getElementById('nos-fill').style.width = this.car.nosLevel + '%';
+    }
+
+    draw() {
+        // Clear
+        this.ctx.fillStyle = '#111';
+        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+        this.ctx.save();
+        
+        // Apply Camera
+        this.ctx.translate(this.canvas.width/2, this.canvas.height/2);
+        this.ctx.scale(this.camera.zoom, this.camera.zoom);
+        this.ctx.translate(-this.canvas.width/2, -this.canvas.height/2);
+        this.ctx.translate(-this.camera.x, -this.camera.y);
+
+        // --- DRAW WORLD (Grid) ---
+        this.drawGrid();
+
+        // --- DRAW SKIDMARKS ---
+        this.ctx.lineWidth = 15;
+        for (let mark of this.car.trail) {
+            this.ctx.strokeStyle = `rgba(20, 20, 20, ${mark.life})`;
+            this.ctx.save();
+            this.ctx.translate(mark.x, mark.y);
+            this.ctx.rotate(mark.angle);
+            this.ctx.beginPath();
+            this.ctx.moveTo(-10, 0); this.ctx.lineTo(10, 0); // Simplified draw
+            this.ctx.stroke();
+            this.ctx.restore();
+            mark.life -= 0.005;
+        }
+
+        // --- DRAW PARTICLES ---
+        for (let p of this.particles) {
+            this.ctx.globalAlpha = p.life;
+            if(p.type === 'fire') this.ctx.fillStyle = '#ffaa00';
+            else if(p.type === 'smoke') this.ctx.fillStyle = '#555';
+            
+            this.ctx.beginPath();
+            this.ctx.arc(p.x, p.y, p.life * 10, 0, Math.PI*2);
+            this.ctx.fill();
+            this.ctx.globalAlpha = 1;
+        }
+
+        // --- DRAW CAR ---
+        this.drawCar();
+
+        this.ctx.restore();
+
+        // --- DRAW MINIMAP ---
+        this.drawMinimap();
+    }
+
+    drawGrid() {
+        const size = 200;
+        const count = 20;
+        const startX = Math.floor(this.camera.x / size) * size;
+        const startY = Math.floor(this.camera.y / size) * size;
+        
+        this.ctx.lineWidth = 2;
+        this.ctx.strokeStyle = 'rgba(0, 243, 255, 0.15)'; // Neon Blue Grid
+        this.ctx.shadowBlur = 0;
+
+        for (let x = startX - size * 5; x < startX + this.canvas.width + size * 5; x += size) {
+            this.ctx.beginPath(); this.ctx.moveTo(x, startY - size * 5); 
+            this.ctx.lineTo(x, startY + this.canvas.height + size * 5); this.ctx.stroke();
+        }
+        for (let y = startY - size * 5; y < startY + this.canvas.height + size * 5; y += size) {
+            this.ctx.beginPath(); this.ctx.moveTo(startX - size * 5, y); 
+            this.ctx.lineTo(startX + this.canvas.width + size * 5, y); this.ctx.stroke();
+        }
+    }
+
+    drawCar() {
+        this.ctx.save();
+        this.ctx.translate(this.car.pos.x, this.car.pos.y);
+        this.ctx.rotate(this.car.angle);
+
+        // Headlights (Raycast effect)
+        this.ctx.globalCompositeOperation = 'screen';
+        const grad = this.ctx.createLinearGradient(10, 0, 400, 0);
+        grad.addColorStop(0, 'rgba(255, 255, 255, 0.4)');
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        
+        this.ctx.fillStyle = grad;
+        this.ctx.beginPath();
+        this.ctx.moveTo(10, -10); this.ctx.lineTo(400, -80); this.ctx.lineTo(400, 80); this.ctx.lineTo(10, 10);
+        this.ctx.fill();
+        this.ctx.globalCompositeOperation = 'source-over';
+
+        // Car Body Shadow
+        this.ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        this.ctx.fillRect(-22, -12, 44, 24);
+
+        // Body
+        this.ctx.shadowColor = 'rgba(0, 243, 255, 0.8)';
+        this.ctx.shadowBlur = 20;
+        this.ctx.fillStyle = '#1a1a1a';
+        
+        // Draw Complex Shape
+        this.ctx.beginPath();
+        this.ctx.moveTo(25, -12); // Front right
+        this.ctx.lineTo(-25, -12); // Back right
+        this.ctx.lineTo(-25, 12); // Back left
+        this.ctx.lineTo(25, 12); // Front left
+        this.ctx.fill();
+
+        // Neon Strips
+        this.ctx.fillStyle = '#00f3ff';
+        this.ctx.fillRect(-10, -5, 20, 10); // Roof
+
+        // Brake Lights
+        this.ctx.shadowColor = '#ff0055';
+        this.ctx.fillStyle = '#ff0055';
+        if (this.input.keys.down) this.ctx.shadowBlur = 40; else this.ctx.shadowBlur = 10;
+        this.ctx.fillRect(-26, -10, 2, 6);
+        this.ctx.fillRect(-26, 4, 2, 6);
+
+        this.ctx.restore();
+    }
+
+    drawMinimap() {
+        this.miniCtx.clearRect(0, 0, 120, 120);
+        this.miniCtx.fillStyle = 'rgba(0,0,0,0.5)';
+        this.miniCtx.fillRect(0,0,120,120);
+        
+        this.miniCtx.save();
+        this.miniCtx.translate(60, 60);
+        // Draw Dot
+        this.miniCtx.fillStyle = '#00f3ff';
+        this.miniCtx.beginPath(); this.miniCtx.arc(0,0, 3, 0, Math.PI*2); this.miniCtx.fill();
+        // Draw Direction
+        this.miniCtx.rotate(this.car.angle);
+        this.miniCtx.fillStyle = 'rgba(255,255,255,0.5)';
+        this.miniCtx.beginPath(); this.miniCtx.moveTo(5,0); this.miniCtx.lineTo(-3, -3); this.miniCtx.lineTo(-3, 3); this.miniCtx.fill();
+        this.miniCtx.restore();
+    }
+
+    loop() {
+        this.update();
+        this.draw();
+        requestAnimationFrame(() => this.loop());
+    }
+}
+
+// IGNITION
+const game = new Engine();
+
+</script>
+</body>
+</html>
